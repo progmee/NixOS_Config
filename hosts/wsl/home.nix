@@ -1,5 +1,11 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 
+let
+  # Exclude rclone.nix from cli programs
+  cliModules = builtins.filter
+    (path: builtins.baseNameOf (toString path) != "rclone.nix")
+    (import ../../modules/lib/auto-import.nix ../../modules/programs/cli);
+in
 {
   # User identification and home directory configuration
   home.username = "progme";
@@ -11,9 +17,8 @@
   # Allow Home Manager to manage itself
   programs.home-manager.enable = true;
 
-  # Import all individual program modules (each program lives in its own file)
-  imports = [
-    ../../modules/programs/cli
+  # Import CLI modules without rclone.nix, plus dev modules
+  imports = cliModules ++ [
     ../../modules/programs/dev
   ];
 }

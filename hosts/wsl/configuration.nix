@@ -6,7 +6,7 @@
     ../../modules/core/users.nix
     ../../modules/core/locale.nix
     ../../modules/core/nix.nix
-    ../../modules/services
+    ../../modules/services/nix-ld.nix
 
     # Fix WSL visibility on VSCodium
     ./vscodium.nix
