@@ -29,6 +29,9 @@
     cat = "bat --style=plain --pager=never";
     preview = "bat --style=numbers,changes,header";
 
+    # Claude Code mcp server tools disabling
+    claude = "claude --strict-mcp-config;
+
     # Eza (modern ls replacement) aliases with icons and formatting
     ls = "eza --icons=always";
     l  = "eza -lbF --git --icons=always";
