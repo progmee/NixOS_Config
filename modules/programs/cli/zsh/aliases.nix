@@ -30,7 +30,7 @@
     preview = "bat --style=numbers,changes,header";
 
     # Claude Code mcp server tools disabling
-    claude = "claude --strict-mcp-config;
+    claude = "claude --strict-mcp-config --mcp-config .mcp.json";
 
     # Eza (modern ls replacement) aliases with icons and formatting
     ls = "eza --icons=always";
