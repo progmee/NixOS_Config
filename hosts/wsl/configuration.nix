@@ -18,6 +18,13 @@
     wslConf = {
       interop.appendWindowsPath = false;
     };
+
+    # Windows generates /run/systemd/generator/wsl-mnt-guard.service with a
+    # hardcoded `ExecStart=/bin/true`, which NixOS-WSL does not provide — the
+    # unit then fails with status=203/EXEC on every rebuild and boot
+    extraBin = [
+      { src = "${pkgs.coreutils}/bin/true"; }
+    ];
   };
 
   # Disable wireless controlling service to prevent errors
