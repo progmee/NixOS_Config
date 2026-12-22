@@ -8,6 +8,9 @@
     ../../modules/core/nix.nix
     ../../modules/services/nix-ld.nix
 
+    # Route sound through the PulseAudio server WSLg provides
+    ../../modules/services/pulseaudio.nix
+
     # Fix WSL visibility on VSCodium
     ./vscodium.nix
   ];
