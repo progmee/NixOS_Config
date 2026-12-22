@@ -9,9 +9,12 @@
   # Headers and lib/cmake/Qt6* live in qtbase's default output, not in .dev
   # (that output only carries mkspecs), so the plain attributes are correct.
   #
-  # Note that moc/uic/rcc land in the profile's libexec, not bin — that is the
-  # upstream Qt 6 layout for host tools. CMake picks them up from the Qt6
+  # Note that moc/uic/rcc/syncqt land in the profile's libexec, not bin — that
+  # is the upstream Qt 6 layout for host tools. CMake picks them up from the Qt6
   # package, so AUTOMOC works; only calling them by hand needs the full path.
+  # This relies on modules/core/profile-paths.nix linking /libexec at all: with
+  # the NixOS default, find_package(Qt6) dies on the missing Qt6::syncqt before
+  # it gets anywhere near a compiler.
   home.packages = with pkgs; [
     qt6.qtbase # Core, Gui, Widgets, Network, DBus, Sql — the Qt6 CMake package
     qt6.qtdeclarative # Qt Quick / QML, plus the qml and qmlcachegen tools

@@ -6,6 +6,10 @@
     ../../modules/core/users.nix
     ../../modules/core/locale.nix
     ../../modules/core/nix.nix
+
+    # Make the user profile a complete prefix so find_package() works from it
+    ../../modules/core/profile-paths.nix
+
     ../../modules/services/nix-ld.nix
 
     # Route sound through the PulseAudio server WSLg provides

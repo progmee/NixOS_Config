@@ -25,6 +25,11 @@
   # here). Pointing both at it makes
   # `g++ main.cpp $(pkg-config --cflags --libs sfml-all)` and
   # `find_package(Qt6 COMPONENTS Widgets)` work as written.
+  #
+  # CMAKE_PREFIX_PATH only holds up because modules/core/profile-paths.nix links
+  # /include and /libexec into that profile. NixOS does not do so by default,
+  # and without it find_package() finds the CMake config and then resolves its
+  # targets to files the prefix never linked.
   home.sessionVariables = {
     PKG_CONFIG_PATH = "${config.home.profileDirectory}/lib/pkgconfig\${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}";
     CMAKE_PREFIX_PATH = "${config.home.profileDirectory}\${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}";
