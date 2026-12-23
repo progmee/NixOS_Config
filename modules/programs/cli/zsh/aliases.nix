@@ -29,9 +29,6 @@
     cat = "bat --style=plain --pager=never";
     preview = "bat --style=numbers,changes,header";
 
-    # Claude Code mcp server tools disabling
-    claude = "claude --strict-mcp-config --mcp-config .mcp.json";
-
     # Eza (modern ls replacement) aliases with icons and formatting
     ls = "eza --icons=always";
     l  = "eza -lbF --git --icons=always";
@@ -47,8 +44,17 @@
     clean = "clear && sudo nix-collect-garbage -d && sudo nix-store --optimize";
   };
 
-  # Custom shell function for devShells with argument support
+  # Custom shell functions — an alias cannot skip the mcp flags conditionally
   programs.zsh.initContent = ''
+    # Claude Code mcp server tools disabling, only when a project config exists
+    claude() {
+      if [ -f .mcp.json ]; then
+        command claude --strict-mcp-config --mcp-config .mcp.json "$@"
+      else
+        command claude "$@"
+      fi
+    }
+
     shell() {
       if [ "$1" ]; then
         nix develop "$HOME/.nixos-config#$1"
