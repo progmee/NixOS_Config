@@ -29,6 +29,9 @@
     cat = "bat --style=plain --pager=never";
     preview = "bat --style=numbers,changes,header";
 
+    # Claude Code without permission prompts, reuses the claude() wrapper below
+    claude-bypass = "claude --dangerously-skip-permissions";
+
     # Eza (modern ls replacement) aliases with icons and formatting
     ls = "eza --icons=always";
     l  = "eza -lbF --git --icons=always";
