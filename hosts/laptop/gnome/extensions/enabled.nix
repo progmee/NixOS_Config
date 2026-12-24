@@ -4,7 +4,12 @@
   # Enable extensions for gnome
   dconf.settings = {
     "org/gnome/shell" = {
-      check-extension-version = false;
+      # nixpkgs pins each extension to the packaged GNOME release, so the
+      # per-extension version check only produces false negatives. The key is
+      # `disable-extension-version-validation`; `check-extension-version` is not
+      # part of org.gnome.shell and was written into dconf unread.
+      disable-extension-version-validation = true;
+
       disable-user-extensions = false;
       enabled-extensions = [
         "user-theme@gnome-shell-extensions.gcampax.github.com"

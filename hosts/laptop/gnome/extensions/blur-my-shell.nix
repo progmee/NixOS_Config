@@ -10,6 +10,11 @@
   dconf.settings = {
     "org/gnome/shell/extensions/blur-my-shell" = {
       rounded-blur-found = false;
+
+      # Matches CURRENT_SETTINGS_VERSION in the extension. It has to be set:
+      # on a lower value the extension runs its migration on first start, which
+      # overwrites the per-component sigma/brightness below with the values from
+      # the deprecated global keys.
       settings-version = 2;
     };
 
@@ -24,19 +29,12 @@
       pipeline = "pipeline_default";
     };
 
-    # Blur settings for Coverflow Alt-Tab switcher
-    "org/gnome/shell/extensions/blur-my-shell/coverflow-alt-tab" = {
-      pipeline = "pipeline_default";
-    };
-
-    # Blur settings for Dash to Dock panel/dock
-    "org/gnome/shell/extensions/blur-my-shell/dash-to-dock" = {
-      blur = true;
-      brightness = 0.6;
-      pipeline = "pipeline_default_rounded";
-      sigma = 30;
-      static-blur = true;
-      style-dash-to-dock = 0;
+    # Apply the panel blur below to the Dash to Panel panel as well — without
+    # this the shell's own top panel is blurred and the actual taskbar is not.
+    # The Dash to Dock section that used to live here did nothing: that
+    # extension is not installed, Dash to Panel is (see dash-to-panel.nix).
+    "org/gnome/shell/extensions/blur-my-shell/dash-to-panel" = {
+      blur-original-panel = true;
     };
 
     # Blur settings for the lock screen
@@ -61,12 +59,6 @@
     # Blur settings for screenshots
     "org/gnome/shell/extensions/blur-my-shell/screenshot" = {
       pipeline = "pipeline_default";
-    };
-
-    # Blur settings for the window list extension
-    "org/gnome/shell/extensions/blur-my-shell/window-list" = {
-      brightness = 0.6;
-      sigma = 30;
     };
   };
 }
