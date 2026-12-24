@@ -3,55 +3,54 @@
 let
   username = "progme";
   secretsPath = /. + "/home/${username}/.nixos-secrets.nix";
-  
-  secrets = 
-    if builtins.pathExists secretsPath 
-    then import secretsPath 
+
+  secrets =
+    if builtins.pathExists secretsPath
+    then import secretsPath
     else throw "\n\nError: Secrets file not found!\nPlease create the .nixos-secrets.nix file in /home/${username}\n\n";
 in
 {
-  # Install rclone and fuse3 for mounting
-  home.packages = with pkgs; [
-    rclone
-    fuse3
-  ];
+  # Enable and configure rclone via Home Manager.
+  #
+  # The module exists for exactly the problem the previous hand-written version
+  # had: it installs ~/.config/rclone/rclone.conf as a real file with mode 600
+  # through an `rclone-config` user service, instead of symlinking it out of the
+  # Nix store. A store path is read-only, so every OAuth refresh ended with
+  # "Failed to save config file" and the new token was dropped.
+  #
+  # It also owns the mount unit, which gets the mount point created up front and
+  # a PATH that resolves the fusermount3 setuid wrapper in /run/wrappers/bin.
+  programs.rclone = {
+    enable = true;
 
-  # Declarative rclone configuration file
-  xdg.configFile."rclone/rclone.conf".text = ''
-    [gdrive]
-    type = drive
-    scope = drive
-    token = ${secrets.rclone-token}
-  '';
+    remotes.gdrive = {
+      config = {
+        type = "drive";
+        scope = "drive";
 
-  # Ensure the mount point directory exists in home
-  home.activation.createGoogleDriveFolder = ''
-    mkdir -p ~/GoogleDrive
-  '';
+        # This belongs in `secrets` (which reads a file at activation time and
+        # keeps the value out of the world-readable store), but that needs the
+        # token in a file of its own. Until then it comes from
+        # ~/.nixos-secrets.nix, the same place as the Wi-Fi PSK.
+        token = secrets.rclone-token;
+      };
 
-  # Systemd user service with FULL caching for persistent local storage
-  systemd.user.services.rclone-gdrive = {
-    Unit = {
-      Description = "Rclone mount for Google Drive with full local caching";
-      After = [ "network-online.target" ];
-      Wants = [ "network-online.target" ];
-    };
-    Service = {
-      Type = "simple";
-      # --vfs-cache-mode full: downloads and stores files locally, making them truly offline-available
-      # --vfs-cache-max-age: keeps cached files from being deleted too aggressively (e.g. 72h or more)
-      ExecStart = ''
-        ${pkgs.rclone}/bin/rclone mount gdrive: %h/GoogleDrive \
-          --vfs-cache-mode full \
-          --vfs-cache-max-age 168h \
-          --allow-non-empty
-      '';
-      ExecStop = "${pkgs.fuse3}/bin/fusermount -u %h/GoogleDrive";
-      Restart = "on-failure";
-      RestartSec = "10s";
-    };
-    Install = {
-      WantedBy = [ "graphical-session.target" ];
+      # Mount the drive root — the attribute name is the path on the remote, so
+      # "" means `gdrive:` itself.
+      mounts."" = {
+        enable = true;
+        mountPoint = "${config.home.homeDirectory}/GoogleDrive";
+
+        options = {
+          # vfs-cache-mode = "full" is already applied by the module: files are
+          # downloaded and kept locally, which is what makes them available
+          # offline. Only the retention needs raising from the default.
+          vfs-cache-max-age = "168h";
+
+          # The mount point survives reboots with the cache still in it
+          allow-non-empty = true;
+        };
+      };
     };
   };
 }
