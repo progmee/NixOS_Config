@@ -11,12 +11,7 @@
         email = "progme.contact@gmail.com";
       };
 
-      # Mark /etc/nixos as a safe directory to avoid ownership complaints
-      safe = {
-        directory = "/etc/nixos";
-      };
-
-      # Set Neovim as the default text editor for Git operations
+      # Set Micro as the default text editor for Git operations
       core = {
         editor = "micro";
       };
@@ -32,8 +27,9 @@
       };
     };
 
-    # Git command aliases for fast and efficient workflow
-    settings.aliases = {
+    # Git command aliases for fast and efficient workflow. The section is
+    # `alias`, singular — git ignores an `[aliases]` section entirely.
+    settings.alias = {
       st = "status";          # git st -> git status
       co = "checkout";        # git co -> git checkout
       br = "branch";          # git br -> git branch
