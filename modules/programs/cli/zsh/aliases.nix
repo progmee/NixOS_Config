@@ -13,11 +13,13 @@
     htop = "btop";
     top = "btop";
 
-    # Neovim shortcuts and root privileges environment preservation
-    v = "nvim";
-    vi = "nvim";
-    vim = "nvim";
-    sv = "sudo -E nvim";
+    # Editor shortcuts and root privileges environment preservation.
+    # Micro is the editor this config installs (see cli/micro.nix); the former
+    # nvim targets were left behind when Neovim was dropped from the profile.
+    v = "micro";
+    vi = "micro";
+    vim = "micro";
+    sv = "sudo -E micro";
 
     # Fastfetch custom layout configuration
     fetch = "fastfetch --logo none --structure OS:Kernel:Uptime:Packages:Shell:Display:CPU:GPU:Memory:Disk:Break";
