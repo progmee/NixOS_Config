@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
   # Ensure NetworkManager is enabled for the dispatcher script to work
@@ -28,11 +28,16 @@
     };
   };
 
-  # Network discovery service (WSD) for Windows Explorer visibility, disabled by default
+  # Network discovery service (WSD) for Windows Explorer visibility. The unit
+  # has to exist for the dispatcher script below to be able to start it, so it
+  # is enabled but kept out of multi-user.target — nothing runs until a Wi-Fi
+  # connection comes up on the home SSID.
   services.samba-wsdd = {
-    enable = false;
+    enable = true;
     openFirewall = true;
   };
+
+  systemd.services.samba-wsdd.wantedBy = lib.mkForce [ ];
 
   # Open standard ports for Samba and network discovery
   networking.firewall.allowedTCPPorts = [ 445 139 ];
@@ -41,21 +46,25 @@
   # NetworkManager dispatcher script to toggle WSD visibility based on active Wi-Fi SSID
   networking.networkmanager.dispatcherScripts = [
     {
+      # NetworkManager-dispatcher runs with a PATH of just iproute2, util-linux
+      # and coreutils, so nmcli, grep and systemctl are all addressed by store
+      # path. The unit is `samba-wsdd`, not `wsdd` — the short name does not
+      # exist and every invocation used to fail with "Unit not found".
       source = pkgs.writeShellScript "samba-home-switch" ''
-        interface="$1"
         action="$2"
 
         # Fetch the active Wi-Fi SSID
-        current_ssid=$(nmcli -t -f active,ssid dev wifi | grep '^yes' | cut -d: -f2)
+        current_ssid=$(${pkgs.networkmanager}/bin/nmcli -t -f active,ssid dev wifi \
+          | ${pkgs.gnugrep}/bin/grep '^yes' | ${pkgs.coreutils}/bin/cut -d: -f2)
         home_ssid="Livebox-B210"
 
         if [ "$current_ssid" = "$home_ssid" ]; then
           if [ "$action" = "up" ]; then
-            systemctl start wsdd
+            ${pkgs.systemd}/bin/systemctl start samba-wsdd.service
           fi
         else
           if [ "$action" = "down" ] || [ "$action" = "up" ]; then
-            systemctl stop wsdd
+            ${pkgs.systemd}/bin/systemctl stop samba-wsdd.service
           fi
         fi
       '';
