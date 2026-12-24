@@ -1,12 +1,8 @@
 { pkgs, ... }:
 
 {
-  # Install Ghostty package to the user environment
-  home.packages = [
-    pkgs.ghostty
-  ];
-
-  # Configure Ghostty terminal settings and keybindings
+  # Ghostty terminal settings and keybindings. The module installs the package
+  # itself, so there is no home.packages entry here.
   programs.ghostty = {
     enable = true;
     

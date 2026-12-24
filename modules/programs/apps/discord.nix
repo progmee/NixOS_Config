@@ -1,12 +1,8 @@
 { pkgs, ... }:
 
 {
-  # Install Vesktop (Discord client with built-in Vencord support)
-  home.packages = [
-    pkgs.vesktop
-  ];
-
-  # Declarative Vencord settings and enabled plugins
+  # Vesktop (Discord client with built-in Vencord support). The module installs
+  # the package itself, so there is no home.packages entry here.
   programs.vesktop = {
     enable = true;
     

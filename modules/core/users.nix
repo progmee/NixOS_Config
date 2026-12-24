@@ -11,7 +11,7 @@
   users.users."progme" = {
     isNormalUser = true;
     description = "Aleksandr";
-    extraGroups = [ "networkmanager" "wheel" "vboxsf" ];
+    extraGroups = [ "networkmanager" "wheel" ];
     shell = pkgs.zsh;
   };
 }

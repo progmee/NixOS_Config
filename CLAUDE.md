@@ -64,7 +64,7 @@ If a module should apply to only one host, put it under `hosts/<host>/` instead 
 
 So a new file added to `modules/core/` reaches the laptop automatically but **not** WSL — add it to the WSL import list explicitly if needed.
 
-Currently unreferenced by any import chain: `hosts/laptop/screenshots.nix`, `hosts/wsl/nix-ld.nix` (the latter duplicated by `modules/services/nix-ld.nix`).
+Every file under `hosts/` is currently reached by an import chain. A file dropped directly under `hosts/<host>/` is **not** scanned — it has to be listed in that host's `configuration.nix` or `home.nix` to do anything.
 
 ### Conventions
 

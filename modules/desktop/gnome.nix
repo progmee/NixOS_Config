@@ -25,7 +25,7 @@
 
   # Exclude unnecessary default GNOME applications and utilities
   environment.gnome.excludePackages = with pkgs; [
-    pkgs.gnome-backgrounds # Remove default gnome backgrounds
+    gnome-backgrounds # Remove default gnome backgrounds
 
     # Remaining apps from the screenshot
     gnome-console       # GNOME Console terminal
