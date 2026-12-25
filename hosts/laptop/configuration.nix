@@ -10,6 +10,11 @@
 
     # Include desktop and multimedia modules
     ../../modules/desktop/gnome.nix
+
+    # Second, parallel session: niri plus the Ambxst shell. GNOME above is
+    # untouched — both appear in the GDM session list.
+    ../../modules/desktop/niri.nix
+
     ../../modules/desktop/sound.nix
     ../../modules/services
   ];

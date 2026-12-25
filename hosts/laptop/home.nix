@@ -16,6 +16,14 @@
     ../../modules/programs/cli
     ../../modules/programs/apps
     ../../modules/programs/dev
+
+    # GNOME session
     ./gnome
+
+    # niri session: the compositor's own configuration, and the Ambxst shell
+    # that runs on top of it. Both sessions are configured unconditionally —
+    # these only write files, and the greeter decides which one starts.
+    ./niri.nix
+    ./ambxst
   ];
 }
