@@ -21,6 +21,16 @@
 # include merges cleanly — verified — so the shell keeps its own shortcuts
 # while the window management below stays declarative.
 
+let
+  # Spawn targets are addressed absolutely. niri resolves a bare name against
+  # whatever PATH it inherited, and while niri-session re-execs through a login
+  # shell and imports that environment, nothing guarantees it — a session
+  # started any other way silently loses every spawn. Two prefixes because the
+  # halves come from different profiles: Ghostty and xwayland-satellite are
+  # installed by Home Manager, the rest by modules/desktop/niri.nix and GNOME.
+  user = "${config.home.profileDirectory}/bin";
+  sys = "/run/current-system/sw/bin";
+in
 {
   wayland.windowManager.niri = {
     enable = true;
@@ -96,11 +106,11 @@
       prefer-no-csd
 
       // The shell owns the bar, notifications and the lock screen
-      spawn-at-startup "ambxst"
+      spawn-at-startup "${sys}/ambxst"
 
       // XWayland for the X11 clients this configuration still installs —
       // FreeCAD, the Java tooling and Chrome's native dialogs
-      spawn-at-startup "xwayland-satellite"
+      spawn-at-startup "${user}/xwayland-satellite"
 
       environment {
           DISPLAY ":0"
@@ -120,10 +130,10 @@
           Mod+Tab { toggle-overview; }
 
           // File Explorer
-          Mod+E { spawn "nautilus"; }
+          Mod+E { spawn "${sys}/nautilus"; }
 
           // Lock, through the shell so it uses the Ambxst lock screen
-          Mod+L { spawn "ambxst" "lock"; }
+          Mod+L { spawn "${sys}/ambxst" "lock"; }
 
           // Close, both the Windows and the Wayland spelling
           Alt+F4 { close-window; }
@@ -154,25 +164,32 @@
           Mod+Shift+Left  { move-column-left; }
           Mod+Shift+Right { move-column-right; }
 
-          // A terminal, since the shell's launcher is the only other way in
-          Mod+Return { spawn "ghostty"; }
+          // A terminal, bound twice on purpose. Mod+Return is the tiling-WM
+          // convention and so is also the binding the shell is most likely to
+          // claim for itself in its generated niri.kdl; niri accepts the same
+          // key on both sides of an include without complaining, which leaves
+          // no way to tell from the config alone which one wins. Ctrl+Alt+T is
+          // the GNOME spelling and collides with nothing, so there is always a
+          // way in.
+          Mod+Return { spawn "${user}/ghostty"; }
+          Ctrl+Alt+T { spawn "${user}/ghostty"; }
 
           // --- Media and hardware keys ---------------------------------
-          XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+" "--limit" "1.0"; }
-          XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
-          XF86AudioMute        allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
-          XF86AudioMicMute     allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+          XF86AudioRaiseVolume allow-when-locked=true { spawn "${sys}/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+" "--limit" "1.0"; }
+          XF86AudioLowerVolume allow-when-locked=true { spawn "${sys}/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+          XF86AudioMute        allow-when-locked=true { spawn "${sys}/wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+          XF86AudioMicMute     allow-when-locked=true { spawn "${sys}/wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
 
           // Brightness goes through the shell so its OSD appears
-          XF86MonBrightnessUp   allow-when-locked=true { spawn "ambxst" "brightness" "+5"; }
-          XF86MonBrightnessDown allow-when-locked=true { spawn "ambxst" "brightness" "-5"; }
+          XF86MonBrightnessUp   allow-when-locked=true { spawn "${sys}/ambxst" "brightness" "+5"; }
+          XF86MonBrightnessDown allow-when-locked=true { spawn "${sys}/ambxst" "brightness" "-5"; }
 
-          XF86AudioPlay { spawn "playerctl" "play-pause"; }
-          XF86AudioNext { spawn "playerctl" "next"; }
-          XF86AudioPrev { spawn "playerctl" "previous"; }
+          XF86AudioPlay { spawn "${sys}/playerctl" "play-pause"; }
+          XF86AudioNext { spawn "${sys}/playerctl" "next"; }
+          XF86AudioPrev { spawn "${sys}/playerctl" "previous"; }
 
           // --- Session -------------------------------------------------
-          Ctrl+Alt+Delete { spawn "ambxst" "run" "powermenu"; }
+          Ctrl+Alt+Delete { spawn "${sys}/ambxst" "run" "powermenu"; }
           Mod+Shift+E { quit; }
       }
     '';
