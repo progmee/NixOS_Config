@@ -164,15 +164,8 @@ in
           Mod+Shift+Left  { move-column-left; }
           Mod+Shift+Right { move-column-right; }
 
-          // A terminal, bound twice on purpose. Mod+Return is the tiling-WM
-          // convention and so is also the binding the shell is most likely to
-          // claim for itself in its generated niri.kdl; niri accepts the same
-          // key on both sides of an include without complaining, which leaves
-          // no way to tell from the config alone which one wins. Ctrl+Alt+T is
-          // the GNOME spelling and collides with nothing, so there is always a
-          // way in.
+          // A terminal, since the shell's launcher is the only other way in
           Mod+Return { spawn "${user}/ghostty"; }
-          Ctrl+Alt+T { spawn "${user}/ghostty"; }
 
           // --- Media and hardware keys ---------------------------------
           XF86AudioRaiseVolume allow-when-locked=true { spawn "${sys}/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+" "--limit" "1.0"; }
