@@ -11,7 +11,15 @@
 # rather than deleting it.
 
 let
-  wallpaperDir = "${config.xdg.dataHome}/wallpapers/mountains";
+  # The directory Ambxst scans, and the theme folder inside it holding the
+  # light/dark pair. Both are needed: the shell derives the active wallpaper
+  # from the *scan* of wallPath rather than from currentWall directly
+  # (currentWallpaper resolves to wallpaperPaths[currentIndex], and
+  # scanWallpapers is what maps currentWall onto an index). Pointing wallPath
+  # at the parent keeps "mountains" as a subfolder filter in the picker and
+  # leaves room for more theme folders later.
+  wallpaperRoot = "${config.xdg.dataHome}/wallpapers";
+  wallpaperDir = "${wallpaperRoot}/mountains";
 
   # Ambxst keeps the active wallpaper and colour preset in its cache, not its
   # config, so neither can be a store symlink — xdg.configFile has no reach
@@ -37,14 +45,29 @@ let
       # of falling back to wallpaper-derived matugen colours. Choosing a
       # preset never clears itself — only picking a matugen scheme in the
       # dashboard does that, which is the one thing to avoid.
+      #
+      # wallPath has to go in alongside it. The shell only treats a file as the
+      # active wallpaper once that file turns up in its scan of wallPath, and
+      # when the key is empty it silently substitutes its own bundled
+      # directory — which is why setting currentWall on its own looked like
+      # nothing happened at all.
+      #
+      # perScreenWallpapers has to be rewritten rather than left alone: the
+      # shell prefers that map over currentWall when it holds an entry for the
+      # screen, so a stale entry would quietly win. Remapping the existing keys
+      # instead of clearing them keeps per-monitor assignments intact on a
+      # multi-head setup.
       tmp="$(mktemp "$(dirname ${lib.escapeShellArg stateFile})/.wallpapers.json.XXXXXX")"
       if [ -f ${lib.escapeShellArg stateFile} ]; then
-        jq --arg wall "$wall" --arg preset ${lib.escapeShellArg colorPreset} \
-          '. + {currentWall: $wall, activeColorPreset: $preset}' \
+        jq --arg wall "$wall" --arg dir ${lib.escapeShellArg wallpaperRoot} \
+           --arg preset ${lib.escapeShellArg colorPreset} \
+          '. + {currentWall: $wall, wallPath: $dir, activeColorPreset: $preset}
+             | .perScreenWallpapers |= (if type == "object" then with_entries(.value = $wall) else {} end)' \
           ${lib.escapeShellArg stateFile} > "$tmp"
       else
-        jq -n --arg wall "$wall" --arg preset ${lib.escapeShellArg colorPreset} \
-          '{currentWall: $wall, activeColorPreset: $preset}' > "$tmp"
+        jq -n --arg wall "$wall" --arg dir ${lib.escapeShellArg wallpaperRoot} \
+           --arg preset ${lib.escapeShellArg colorPreset} \
+          '{currentWall: $wall, wallPath: $dir, activeColorPreset: $preset}' > "$tmp"
       fi
       mv -f "$tmp" ${lib.escapeShellArg stateFile}
 
