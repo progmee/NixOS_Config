@@ -41,6 +41,22 @@
   {
     title = "Windows";
     binds = [
+      # The shell's application search. It is also on a bare Mod tap, which is
+      # how Ambxst ships it (binds.json has launcher at SUPER + Super_L) and
+      # how Windows does it — this is the second way in, for when the tap is
+      # swallowed by whatever has focus.
+      #
+      # This key is not free: the Ambxst include binds Mod+Shift+F to
+      # maximize-window-to-edges. Overriding it is safe and is what niri's
+      # include merging is for — a later `binds` block drops every earlier bind
+      # with the same key before appending its own, and the include is at the
+      # top of the config while this list is rendered at the bottom.
+      {
+        keys = "Mod+Shift+F";
+        action = ''spawn "${sys}/ambxst" "run" "launcher"'';
+        title = "App launcher";
+      }
+
       { keys = "Mod+Return"; action = ''spawn "${user}/ghostty"''; title = "Terminal"; }
       { keys = "Mod+E"; action = ''spawn "${sys}/nautilus"''; title = "File manager"; }
       { keys = "Mod+Tab"; action = "toggle-overview"; title = "Task view"; }
