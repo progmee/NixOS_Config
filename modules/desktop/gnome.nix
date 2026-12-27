@@ -7,8 +7,9 @@
   # Exclude XTerm globally from X11 services
   services.xserver.excludePackages = [ pkgs.xterm ];
 
-  # Enable the GNOME Desktop Environment and GDM display manager
-  services.displayManager.gdm.enable = true;
+  # Enable the GNOME Desktop Environment. The login screen is no longer GDM —
+  # modules/desktop/greeter.nix has it, and the session below stays offered in
+  # its picker.
   services.desktopManager.gnome.enable = true;
 
   location.provider = "geoclue2"; # Enable location provider

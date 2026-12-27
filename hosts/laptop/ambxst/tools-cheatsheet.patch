@@ -1,0 +1,42 @@
+diff -ru a/modules/widgets/tools/ToolsMenu.qml b/modules/widgets/tools/ToolsMenu.qml
+--- a/modules/widgets/tools/ToolsMenu.qml	2026-12-27 22:55:07.693878868 +0100
++++ b/modules/widgets/tools/ToolsMenu.qml	2026-12-27 22:55:32.776130985 +0100
+@@ -74,6 +74,14 @@
+             icon: GlobalStates.mirrorWindowVisible ? Icons.webcamSlash : Icons.webcam,
+             tooltip: I18n.t("tools.mirror"),
+             command: ""
++        },
++        {
++            type: "separator"
++        },
++        {
++            icon: Icons.keyboard,
++            tooltip: "Keyboard shortcuts",
++            command: ""
+         }
+     ]
+ 
+@@ -82,6 +90,10 @@
+     }
+ 
+     Process {
++        id: cheatsheetProc
++    }
++
++    Process {
+         id: openFolderProc
+         // Usamos nohup para desvincular el proceso de visualización de carpetas
+         command: ["bash", "-c", "nohup xdg-open \"$0\" > /dev/null 2>&1 &"]
+@@ -151,6 +163,12 @@
+             root.itemSelected();
+         } else if (action.tooltip === I18n.t("tools.mirror")) {
+             GlobalStates.mirrorWindowVisible = !GlobalStates.mirrorWindowVisible;
++        } else if (action.tooltip === "Keyboard shortcuts") {
++            // Detached, like the colour picker above: the menu closes with
++            // this click and would take a child process down with it
++            cheatsheetProc.command = ["bash", "-c", "nohup ambxst-cheatsheet > /dev/null 2>&1 &"];
++            cheatsheetProc.running = true;
++            root.itemSelected();
+         }
+     }
+ }

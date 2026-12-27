@@ -30,6 +30,140 @@ let
   # installed by Home Manager, the rest by modules/desktop/niri.nix and GNOME.
   user = "${config.home.profileDirectory}/bin";
   sys = "/run/current-system/sw/bin";
+
+  # Read back rather than repeated, so the restore below cannot drift from what
+  # the GNOME session actually wants
+  buttonLayoutKey = "/org/gnome/desktop/wm/preferences/button-layout";
+  gnomeButtonLayout =
+    config.dconf.settings."org/gnome/desktop/wm/preferences".button-layout;
+
+  cursorSizeKey = "/org/gnome/desktop/interface/cursor-size";
+
+  # The binds, and the KDL they turn into.
+  #
+  # They used to be written out by hand below, which was fine while the only
+  # reader was niri. The cheat sheet in hosts/laptop/ambxst/cheatsheet.nix is
+  # the second reader, and a list it parsed out of KDL comments would go stale
+  # the first time a bind changed — so the list moved to hosts/laptop/binds.nix
+  # and both sides render from it.
+  bindGroups = import ./binds.nix { inherit sys user; };
+
+  renderBind = b:
+    "    ${b.keys}${lib.optionalString (b ? flags) " ${b.flags}"} { ${b.action}; }";
+
+  # The group title is carried into the KDL as a comment, so the generated file
+  # still reads the way the hand-written one did
+  renderGroup = g:
+    "    // ${g.title}\n" + lib.concatMapStringsSep "\n" renderBind g.binds;
+
+  bindsKdl =
+    "binds {\n"
+    + lib.concatMapStringsSep "\n\n" renderGroup bindGroups
+    + "\n}";
+
+  # The cursor block is rendered into an include rather than written into the
+  # config below, for the same reason theme.json is rendered in
+  # hosts/laptop/ambxst/theme.nix: the dark and light variants have to swap at
+  # sunrise and sunset, and this config is a read-only store symlink. niri
+  # watches every file it includes and live-reloads when one changes, so
+  # rewriting this one is all a mode change has to do.
+  cursorInclude = "${config.xdg.configHome}/niri/cursor.kdl";
+
+  # Written by hosts/laptop/ambxst/theme.nix on every darkman transition, and
+  # by the shell itself when the mode is switched from its own UI
+  themeJson = "${config.xdg.configHome}/ambxst/theme.json";
+
+  # 32 rather than the 24 the GNOME session uses. The moga themes ship nominal
+  # sizes 32, 48, 64 and 96 only, and niri matches the requested size exactly
+  # instead of scaling the nearest one the way libXcursor does — at 24 every
+  # shape failed with "error loading xcursor <name>@24: no default icon" and
+  # the session drew niri's built-in cursor instead of this theme.
+  #
+  # The same number is pushed into cursor-size for the session, because that is
+  # the one Wayland clients size their own cursor from — niri's value only
+  # covers what the compositor draws itself, so without it a GTK window would
+  # hand you a 24px cursor and the desktop under it a 32px one.
+  cursorSize = 32;
+
+  # The dconf keys this session overrides, and how each one is handed back when
+  # it ends. Takes "apply" or "restore"; the unit below calls both halves.
+  #
+  # The two are not symmetric on purpose. button-layout has a declared value in
+  # hosts/laptop/gnome/default.nix, so it is written back; resetting it would
+  # drop to the schema default of "appmenu:close" and leave GNOME without
+  # minimize and maximize until the next activation. cursor-size is declared
+  # nowhere and is unset in the database, GNOME taking the schema's 24 — so
+  # reset returns exactly the state that was there, where writing 24 would pin
+  # a value this configuration never chose.
+  sessionDconf = pkgs.writeShellApplication {
+    name = "niri-session-dconf";
+    runtimeInputs = [ pkgs.dconf ];
+    text = ''
+      case "''${1:-apply}" in
+        apply)
+          dconf write ${buttonLayoutKey} "':'"
+          dconf write ${cursorSizeKey} ${toString cursorSize}
+          ;;
+        restore)
+          dconf write ${buttonLayoutKey} "'${gnomeButtonLayout}'"
+          dconf reset ${cursorSizeKey}
+          ;;
+        *)
+          echo "usage: niri-session-dconf [apply|restore]" >&2
+          exit 2
+          ;;
+      esac
+    '';
+  };
+
+  # Renders cursor.kdl for the mode the shell is actually in.
+  #
+  # The mode is read from theme.json rather than from darkman, because darkman
+  # is not the only thing that changes it: the shell's own light/dark switch,
+  # in Dashboard → Wallpapers, writes lightMode straight into that file and
+  # tells nothing else about it (Config.qml re-runs matugen on the change and
+  # stops there). theme.json is where both paths meet, so watching it catches
+  # the sun and the toggle with one mechanism.
+  #
+  # An explicit "light" or "dark" argument overrides the file, which is what
+  # makes the renderer useful to run by hand.
+  applyCursor = pkgs.writeShellApplication {
+    name = "niri-apply-cursor";
+    runtimeInputs = [ pkgs.coreutils pkgs.dconf pkgs.jq ];
+    text = ''
+      mode="''${1:-}"
+      if [ -z "$mode" ]; then
+        # Absent, unreadable or without the key, fall back to dark — the same
+        # default the shell itself ships in config/defaults/theme.js
+        if [ "$(jq -r '.lightMode // false' ${lib.escapeShellArg themeJson} 2>/dev/null)" = "true" ]; then
+          mode=light
+        else
+          mode=dark
+        fi
+      fi
+
+      theme=moga-dark
+      [ "$mode" = "light" ] && theme=moga-white
+
+      target=${lib.escapeShellArg cursorInclude}
+      install -d -m700 "$(dirname "$target")"
+
+      # Through a temporary file, because niri reloads on any change to an
+      # included file and must never read a half-written one
+      tmp="$(mktemp "$(dirname "$target")/.cursor.kdl.XXXXXX")"
+      printf 'cursor {\n    xcursor-theme "%s"\n    xcursor-size %d\n}\n' \
+        "$theme" ${toString cursorSize} > "$tmp"
+      mv -f "$tmp" "$target"
+
+      # niri hands the theme to clients as XCURSOR_THEME when it spawns them,
+      # so on its own the reload above would leave every already-running
+      # application on the previous variant. GTK takes this key from the
+      # settings portal and follows it live — it is the one
+      # hosts/laptop/gnome/extensions/night-theme-switcher.nix sets under
+      # GNOME, set to the same two values at the same two moments.
+      dconf write /org/gnome/desktop/interface/cursor-theme "'$theme'"
+    '';
+  };
 in
 {
   wayland.windowManager.niri = {
@@ -52,10 +186,11 @@ in
     checkConfig = false;
 
     extraConfig = ''
-      // Ambxst — generated at runtime from the shell's own configuration.
-      // The placeholder created on activation keeps niri loadable before the
-      // shell has ever run; without it niri rejects the whole config.
-      include "~/.local/share/ambxst/niri.kdl"
+      // Ambxst — generated at runtime from the shell's own configuration, so
+      // optional for the same reason the cursor include below is: the file
+      // cannot exist before the shell has run once, and a missing include is
+      // otherwise a hard error that would stop niri from starting at all.
+      include optional=true "~/.local/share/ambxst/niri.kdl"
 
       input {
           keyboard {
@@ -96,16 +231,39 @@ in
               inactive-color "#3B3B3B"
           }
 
-          // Fluent rounds window corners at 8px, same as roundness in
-          // hosts/laptop/ambxst/theme.nix
+          // The focus ring above already marks the active window; a border on
+          // top of it would double the outline on every window at once
           border {
               off
           }
       }
 
+      // The cursor. The same moga themes the GNOME session uses, installed to
+      // ~/.icons by hosts/laptop/cursors.nix — niri reads none of GNOME's
+      // settings, so which one is in use is decided by the file below, which
+      // darkman rewrites at sunrise and sunset.
+      //
+      // optional, because the renderer runs on activation and at every
+      // transition but cannot have run before the very first one; without it
+      // a missing file is a hard error and niri would not start at all.
+      include optional=true "~/.config/niri/cursor.kdl"
+
       prefer-no-csd
 
-      // The shell owns the bar, notifications and the lock screen
+      // niri shows its "Important Hotkeys" window once per session unless
+      // told not to. Nothing binds that window any more — both keys go to the
+      // cheat sheet in hosts/laptop/ambxst/cheatsheet.nix — so greeting every
+      // login with the one panel this configuration deliberately replaced
+      // would be odd. It is still there for `niri msg action
+      // show-hotkey-overlay`, which is the way to see the full merged list.
+      hotkey-overlay {
+          skip-at-startup
+      }
+
+      // The shell owns the bar, notifications and the lock screen. The one in
+      // the system path is the patched one — hosts/laptop/ambxst-shell.nix
+      // replaces the package itself rather than slipping a second launcher in
+      // here, so this line does not have to know the patch exists.
       spawn-at-startup "${sys}/ambxst"
 
       // XWayland for the X11 clients this configuration still installs —
@@ -115,92 +273,150 @@ in
       environment {
           DISPLAY ":0"
           NIXOS_OZONE_WL "1"
+
+          // Qt applications started from this session pick up the Ambxst
+          // palette through qt6ct — hosts/laptop/ambxst/qt.nix writes the file
+          // that selects the colour scheme the shell generates. This block
+          // rather than a session variable, because home.sessionVariables
+          // would reach the GNOME session too, and there the palette would
+          // follow darkman while everything around it follows GNOME's own
+          // day/night switch.
+          //
+          // QT_PLUGIN_PATH carries the platform theme plugin itself. Adding a
+          // directory here is additive: every Qt application nixpkgs ships is
+          // wrapped with its own paths *prefixed*, so this one is searched
+          // after theirs rather than in place of them.
+          QT_QPA_PLATFORMTHEME "qt6ct"
+          QT_PLUGIN_PATH "${pkgs.kdePackages.qt6ct}/lib/qt-6/plugins"
       }
 
       screenshot-path "~/Pictures/Screenshots/screenshot-%Y-%m-%d-%H-%M-%S.png"
 
       window-rule {
-          geometry-corner-radius 8
+          // 12 rather than the 8 of roundness in hosts/laptop/ambxst/theme.nix:
+          // the shell's outer surfaces — the bar's screen corners, the popups —
+          // are drawn with Styling.radius(4), so they land at roundness + 4.
+          // Matching that number here is what makes a window corner and the
+          // panel corner next to it read as the same curve.
+          geometry-corner-radius 12
           clip-to-geometry true
       }
 
-      binds {
-          // --- Windows muscle memory -----------------------------------
-          // Task View
-          Mod+Tab { toggle-overview; }
-
-          // File Explorer
-          Mod+E { spawn "${sys}/nautilus"; }
-
-          // Lock, through the shell so it uses the Ambxst lock screen
-          Mod+L { spawn "${sys}/ambxst" "lock"; }
-
-          // Close, both the Windows and the Wayland spelling
-          Alt+F4 { close-window; }
-          Mod+Q { close-window; }
-
-          // Snipping Tool, and the plain Print Screen key
-          Mod+Shift+S { screenshot; }
-          Print { screenshot; }
-          Ctrl+Print { screenshot-screen; }
-          Alt+Print { screenshot-window; }
-
-          // Virtual desktops. niri stacks workspaces vertically, so the
-          // Windows left/right gesture maps onto up/down here — the keys stay
-          // the ones the fingers already know.
-          Ctrl+Mod+Left  { focus-workspace-up; }
-          Ctrl+Mod+Right { focus-workspace-down; }
-          Ctrl+Mod+Shift+Left  { move-column-to-workspace-up; }
-          Ctrl+Mod+Shift+Right { move-column-to-workspace-down; }
-
-          // Maximise and restore
-          Mod+Up   { maximize-column; }
-          Mod+Down { fullscreen-window; }
-
-          // Scrolling along the column strip, which is niri's answer to
-          // snapping a window to one side
-          Mod+Left  { focus-column-left; }
-          Mod+Right { focus-column-right; }
-          Mod+Shift+Left  { move-column-left; }
-          Mod+Shift+Right { move-column-right; }
-
-          // A terminal, since the shell's launcher is the only other way in
-          Mod+Return { spawn "${user}/ghostty"; }
-
-          // --- Media and hardware keys ---------------------------------
-          XF86AudioRaiseVolume allow-when-locked=true { spawn "${sys}/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+" "--limit" "1.0"; }
-          XF86AudioLowerVolume allow-when-locked=true { spawn "${sys}/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
-          XF86AudioMute        allow-when-locked=true { spawn "${sys}/wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
-          XF86AudioMicMute     allow-when-locked=true { spawn "${sys}/wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
-
-          // Brightness goes through the shell so its OSD appears
-          XF86MonBrightnessUp   allow-when-locked=true { spawn "${sys}/ambxst" "brightness" "+5"; }
-          XF86MonBrightnessDown allow-when-locked=true { spawn "${sys}/ambxst" "brightness" "-5"; }
-
-          XF86AudioPlay { spawn "${sys}/playerctl" "play-pause"; }
-          XF86AudioNext { spawn "${sys}/playerctl" "next"; }
-          XF86AudioPrev { spawn "${sys}/playerctl" "previous"; }
-
-          // --- Session -------------------------------------------------
-          Ctrl+Alt+Delete { spawn "${sys}/ambxst" "run" "powermenu"; }
-          Mod+Shift+E { quit; }
+      // VSCodium remembers that its window was maximized and asks for that
+      // state again on every launch. niri grants it by handing the window the
+      // whole working area — outside the column layout, so none of the gaps
+      // above apply and, being a maximized window, it is drawn square rather
+      // than clipped to the radius. The result is the one window on screen
+      // that touches the bar and has sharp corners.
+      //
+      // false rather than simply unmaximizing by hand once: the state is
+      // stored per window in VSCodium's own storage.json and comes back the
+      // next time one is opened maximized. This drops the request at the point
+      // niri would honour it, so the window joins the layout like any other.
+      window-rule {
+          match app-id="^codium$"
+          open-maximized false
       }
+
+      ${bindsKdl}
     '';
   };
 
-  # niri refuses a config whose include target is missing, and the shell only
-  # writes that file once it has started — which it cannot do if the compositor
-  # would not load. Seeding an empty placeholder breaks the cycle; Ambxst
-  # overwrites it with the real content on first run.
-  # Created only when absent: once the shell has written the real thing, an
-  # unconditional install would truncate it on every rebuild and take the
-  # session's shortcuts with it.
-  home.activation.ambxstNiriPlaceholder = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    let placeholder = "${config.xdg.dataHome}/ambxst/niri.kdl"; in
-    ''
-      if [ ! -e ${lib.escapeShellArg placeholder} ]; then
-        run ${pkgs.coreutils}/bin/install -Dm644 /dev/null ${lib.escapeShellArg placeholder}
-      fi
-    ''
-  );
+  # The settings this session overrides for as long as it runs: no titlebar
+  # buttons, and a cursor sized to match what the compositor draws.
+  #
+  # niri draws no buttons itself — prefer-no-csd above leaves it with borders
+  # and the focus ring — so every button still on screen is drawn by the
+  # application: GTK and libadwaita headerbars, and Chrome's own titlebar. All
+  # of them take their layout from one GNOME key, which they read through the
+  # settings portal rather than from GTK's own settings.ini, so that file is
+  # not an alternative. The cursor size comes from a second key the same way.
+  #
+  # Both keys belong to the user rather than to a session, and GDM still offers
+  # GNOME — where minimize and close are the only way to do either with the
+  # mouse, and where a 32px cursor was never asked for. Hence a unit tied to
+  # the compositor rather than lines in hosts/laptop/gnome/default.nix: it
+  # applies the overrides when niri starts and hands the keys back when niri
+  # stops. Applications follow live, the portal signals the change.
+  #
+  # One rough edge worth knowing: `nixos-rebuild switch` from inside the niri
+  # session re-applies the GNOME button layout, because Home Manager writes
+  # dconf on activation and this oneshot has already run. `systemctl --user
+  # restart niri-session-dconf` applies it again.
+  systemd.user.services.niri-session-dconf = {
+    Unit = {
+      Description = "Session-local dconf overrides for niri";
+      PartOf = [ "niri.service" ];
+      After = [ "niri.service" ];
+    };
+
+    Install.WantedBy = [ "niri.service" ];
+
+    Service = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+
+      ExecStart = "${lib.getExe sessionDconf} apply";
+      ExecStop = "${lib.getExe sessionDconf} restore";
+    };
+  };
+
+  # Exposed so the renderer can be run by hand, the way ambxst-apply-mode is
+  home.packages = [ applyCursor ];
+
+  # Render once on activation, so cursor.kdl exists and matches before any
+  # session starts — the include above is optional, and until the file is there
+  # niri draws its own built-in cursor.
+  #
+  # After ambxstTheme rather than merely after the write boundary: that entry
+  # is what renders theme.json, and reading the mode out of a file that this
+  # same activation is about to rewrite is how the two would disagree.
+  home.activation.niriCursor = lib.hm.dag.entryAfter [ "ambxstTheme" ] ''
+    run ${lib.getExe applyCursor}
+  '';
+
+  # Re-render whenever the mode changes, and once when the session starts.
+  #
+  # The service is wanted by niri.service as well as triggered by the path
+  # unit, and that second trigger is not redundant: activation runs on rebuild
+  # and the path unit only fires on a change, so a transition that happened
+  # while the GNOME session was up would otherwise leave cursor.kdl stale until
+  # the next one.
+  #
+  # Deliberately not a darkman light/dark script, unlike theme.nix and
+  # wallpapers.nix: darkman rewrites theme.json through those, so the watch
+  # below already covers every transition, and an entry there as well would
+  # write the file twice and make niri reload twice for one sunrise.
+  systemd.user.paths.niri-cursor = {
+    Unit = {
+      Description = "Watch the Ambxst theme for light/dark changes";
+      PartOf = [ "niri.service" ];
+    };
+
+    Install.WantedBy = [ "niri.service" ];
+
+    # theme.json is replaced by a rename rather than written in place, which is
+    # a change to the directory entry — PathChanged covers that as well as an
+    # ordinary write
+    Path.PathChanged = themeJson;
+  };
+
+  systemd.user.services.niri-cursor = {
+    Unit = {
+      Description = "Apply the cursor theme for the current light/dark mode";
+      PartOf = [ "niri.service" ];
+      After = [ "niri.service" ];
+    };
+
+    Install.WantedBy = [ "niri.service" ];
+
+    Service = {
+      # No RemainAfterExit here, unlike niri-button-layout below: the path unit
+      # cannot retrigger a service it still considers active, so the cursor
+      # would follow the first mode change of the session and no others.
+      Type = "oneshot";
+      ExecStart = lib.getExe applyCursor;
+    };
+  };
+
 }

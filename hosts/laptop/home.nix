@@ -17,6 +17,9 @@
     ../../modules/programs/apps
     ../../modules/programs/dev
 
+    # Cursor themes, selected by name from both sessions
+    ./cursors.nix
+
     # GNOME session
     ./gnome
 

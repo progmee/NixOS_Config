@@ -1,0 +1,98 @@
+diff -ru a/modules/bar/BarContent.qml b/modules/bar/BarContent.qml
+--- a/modules/bar/BarContent.qml	2026-12-27 22:11:16.517399710 +0100
++++ b/modules/bar/BarContent.qml	2026-12-27 22:11:16.518516683 +0100
+@@ -510,6 +510,7 @@
+ 
+                         PresetsButton {
+                             id: presetsButton
++                            visible: false
+                             startRadius: root.dockAtEnd ? root.innerRadius : root.outerRadius
+                             endRadius: root.innerRadius
+                             enableShadow: root.shadowsEnabled
+@@ -595,6 +596,7 @@
+ 
+                         PresetsButton {
+                             id: presetsButtonVert
++                            visible: false
+                             startRadius: root.innerRadius
+                             endRadius: root.outerRadius
+                             vertical: true
+diff -ru a/modules/bar/clock/Clock.qml b/modules/bar/clock/Clock.qml
+--- a/modules/bar/clock/Clock.qml	2026-12-27 22:11:16.511214552 +0100
++++ b/modules/bar/clock/Clock.qml	2026-12-27 22:11:16.512496070 +0100
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+ import QtQuick
+ import QtQuick.Layouts
++import Quickshell.Io
+ import qs.config
+ import qs.modules.theme
+ import qs.modules.components
+@@ -30,6 +31,44 @@
+ 
+     readonly property bool weatherAvailable: WeatherService.dataAvailable
+ 
++    // --- keyboard layout -------------------------------------------------
++    property var kbdNames: []
++    property int kbdIdx: 0
++
++    readonly property var kbdLabels: ({
++        "English (US)": "EN",
++        "Russian": "RU"
++    })
++
++    readonly property string kbdLabel: {
++        const name = kbdNames[kbdIdx];
++        if (!name)
++            return "";
++        return kbdLabels[name] !== undefined ? kbdLabels[name] : name.substring(0, 2).toUpperCase();
++    }
++
++    Process {
++        running: true
++        command: ["niri", "msg", "--json", "event-stream"]
++
++        stdout: SplitParser {
++            onRead: data => {
++                if (!data)
++                    return;
++                try {
++                    const ev = JSON.parse(data);
++                    if (ev.KeyboardLayoutsChanged) {
++                        root.kbdNames = ev.KeyboardLayoutsChanged.keyboard_layouts.names;
++                        root.kbdIdx = ev.KeyboardLayoutsChanged.keyboard_layouts.current_idx;
++                    } else if (ev.KeyboardLayoutSwitched) {
++                        root.kbdIdx = ev.KeyboardLayoutSwitched.idx;
++                    }
++                } catch (e) {}
++            }
++        }
++    }
++    // --- end keyboard layout ---------------------------------------------
++
+     Layout.preferredWidth: vertical ? 36 : buttonBg.implicitWidth
+     Layout.preferredHeight: vertical ? buttonBg.implicitHeight : 36
+ 
+@@ -92,6 +131,22 @@
+                 color: root.popupOpen ? buttonBg.item : Colors.overBackground
+                 font.pixelSize: Config.theme.fontSize
+                 font.family: Config.theme.font
++                font.bold: true
++            }
++
++            Separator {
++                id: kbdSeparator
++                visible: root.kbdLabel !== ""
++                vert: true
++            }
++
++            Text {
++                id: kbdDisplay
++                visible: root.kbdLabel !== ""
++                text: root.kbdLabel
++                color: root.popupOpen ? buttonBg.item : Colors.overBackground
++                font.pixelSize: Config.theme.fontSize
++                font.family: Config.theme.font
+                 font.bold: true
+             }
+         }

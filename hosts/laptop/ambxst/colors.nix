@@ -1,4 +1,4 @@
-{ ... }:
+{ config, lib, pkgs, ... }:
 
 # Windows 11 colour preset for Ambxst.
 #
@@ -9,261 +9,14 @@
 # makes the day/night switch in wallpapers.nix work. The files are only ever
 # read, never written, so store symlinks are safe here — unlike theme.json.
 #
-# Two sources feed the 98 roles:
-#
-#   * Surfaces, accents and status colours come from the documented Windows 11
-#     Fluent tokens — the #0078D4 accent ramp (Light 3 #99EBFF, Light 2 #60CDFF,
-#     Light 1 #4CC2FF, base #0078D4, Dark 1 #005FB8, Dark 2 #003E92, Dark 3
-#     #001D3D), the neutral stack (#F3F3F3/#FBFBFB light, #202020/#2B2B2B dark)
-#     and the critical/success/caution trio.
-#   * The ANSI roles (red…white, with their light/Container/Source/Value/over
-#     variants) come from Campbell, the Windows Terminal default scheme. Ambxst
-#     feeds these to its terminal generators, so Ghostty ends up with real
-#     Windows colours rather than tints of the UI palette.
-#
-# Role semantics, matched against the bundled presets: `*Source` and `*Value`
-# hold the scheme's canonical hue and stay fixed across modes; the bare role is
-# the mode-tuned tone used in the UI; `*Container` is a filled background and
-# `over*` the foreground that sits on it. In light mode the whole ANSI set
-# inverts — `white` becomes near-black and `overWhite` near-white.
+# What the 98 roles are and where their values come from is written up in
+# hosts/laptop/palette.nix, which holds them; this file is only the rendering.
 
 let
-  # Mode-invariant: the hue the scheme is generated from, plus the two pure
-  # blacks Ambxst composites shadows and modal scrims with.
-  common = {
-    sourceColor = "#0078D4";
-    scrim = "#000000";
-    shadow = "#000000";
+  # The values themselves, shared with hosts/laptop/greeter.nix — the file
+  # there explains why they are data rather than a module.
+  inherit (import ../palette.nix) dark light;
 
-    # Campbell's canonical hues. Both halves of each pair are deliberately
-    # identical and mode-independent: Source is what the scheme declares,
-    # Value is what the generators resolve against.
-    redSource = "#C50F1F";
-    redValue = "#C50F1F";
-    greenSource = "#13A10E";
-    greenValue = "#13A10E";
-    yellowSource = "#C19C00";
-    yellowValue = "#C19C00";
-    blueSource = "#0037DA";
-    blueValue = "#0037DA";
-    magentaSource = "#881798";
-    magentaValue = "#881798";
-    cyanSource = "#3A96DD";
-    cyanValue = "#3A96DD";
-    whiteSource = "#CCCCCC";
-    whiteValue = "#CCCCCC";
-  };
-
-  dark = common // {
-    # Neutral stack, darkest to brightest. background is the W11 dark window
-    # base; surface is the card tone; the Container ramp walks the control
-    # rest/hover/pressed fills.
-    background = "#202020";
-    surfaceDim = "#181818";
-    surfaceContainerLowest = "#1C1C1C";
-    surfaceContainerLow = "#242424";
-    surface = "#2B2B2B";
-    surfaceContainer = "#2C2C2C";
-    surfaceContainerHigh = "#323232";
-    surfaceContainerHighest = "#383838";
-    surfaceBright = "#404040";
-    surfaceVariant = "#2D2D2D";
-    surfaceTint = "#60CDFF";
-    outline = "#9A9A9A";
-    outlineVariant = "#3B3B3B";
-
-    overBackground = "#FFFFFF";
-    overSurface = "#FFFFFF";
-    overSurfaceVariant = "#C5C5C5";
-
-    # Accent. Windows 11 uses Light 2 for accent text and controls on dark,
-    # and reserves the base/Dark 1 steps for filled buttons.
-    primary = "#60CDFF";
-    primaryFixedDim = "#4CC2FF";
-    primaryFixed = "#99EBFF";
-    primaryContainer = "#005FB8";
-    overPrimary = "#001D3D";
-    overPrimaryContainer = "#D0EFFF";
-    overPrimaryFixed = "#001D3D";
-    overPrimaryFixedVariant = "#003E92";
-    inversePrimary = "#0078D4";
-
-    # Windows has no second accent hue, so secondary stays neutral — that is
-    # what the subtle/secondary text and fills look like in the real shell.
-    secondary = "#C5C5C5";
-    secondaryContainer = "#383838";
-    secondaryFixed = "#E5E5E5";
-    secondaryFixedDim = "#C5C5C5";
-    overSecondary = "#1C1C1C";
-    overSecondaryContainer = "#E5E5E5";
-    overSecondaryFixed = "#1C1C1C";
-    overSecondaryFixedVariant = "#404040";
-
-    # Tertiary borrows Campbell's cyan so the shell and the terminal share a
-    # third hue instead of inventing one.
-    tertiary = "#61D6D6";
-    tertiaryContainer = "#10474A";
-    tertiaryFixed = "#B8F0F0";
-    tertiaryFixedDim = "#61D6D6";
-    overTertiary = "#06292B";
-    overTertiaryContainer = "#B8F0F0";
-    overTertiaryFixed = "#06292B";
-    overTertiaryFixedVariant = "#1A6063";
-
-    error = "#FF99A4";
-    errorContainer = "#442726";
-    overError = "#3B0A0E";
-    overErrorContainer = "#FFCDD2";
-
-    inverseSurface = "#F3F3F3";
-    inverseOnSurface = "#1A1A1A";
-
-    # ANSI set, dark mode: the bright Campbell variants read on #202020 while
-    # the base ones are too dark to use as foregrounds.
-    red = "#E74856";
-    lightRed = "#FF99A4";
-    redContainer = "#442726";
-    overRed = "#3B0A0E";
-    overRedContainer = "#FFCDD2";
-
-    green = "#16C60C";
-    lightGreen = "#6CCB5F";
-    greenContainer = "#16351A";
-    overGreen = "#0A2409";
-    overGreenContainer = "#C8EFC0";
-
-    yellow = "#F9F1A5";
-    lightYellow = "#FFFBD6";
-    yellowContainer = "#3B3416";
-    overYellow = "#2B2505";
-    overYellowContainer = "#FCE100";
-
-    blue = "#3B78FF";
-    lightBlue = "#8CB4FF";
-    blueContainer = "#1A2A5C";
-    overBlue = "#06112E";
-    overBlueContainer = "#CFDCFF";
-
-    magenta = "#B4009E";
-    lightMagenta = "#E58FD6";
-    magentaContainer = "#3F0A40";
-    overMagenta = "#FFE3F8";
-    overMagentaContainer = "#F2C7EC";
-
-    cyan = "#61D6D6";
-    lightCyan = "#B8F0F0";
-    cyanContainer = "#10474A";
-    overCyan = "#06292B";
-    overCyanContainer = "#B8F0F0";
-
-    white = "#F2F2F2";
-    whiteContainer = "#3B3B3B";
-    overWhite = "#1C1C1C";
-    overWhiteContainer = "#F2F2F2";
-  };
-
-  light = common // {
-    # Light mode inverts the stack: background is the Mica grey the desktop
-    # sits on, and the cards above it get brighter rather than darker.
-    background = "#F3F3F3";
-    surfaceDim = "#E6E6E6";
-    surfaceContainerLowest = "#FFFFFF";
-    surfaceContainerLow = "#FBFBFB";
-    surface = "#FBFBFB";
-    surfaceContainer = "#F5F5F5";
-    surfaceContainerHigh = "#EDEDED";
-    surfaceContainerHighest = "#E5E5E5";
-    surfaceBright = "#FFFFFF";
-    surfaceVariant = "#F0F0F0";
-    surfaceTint = "#0078D4";
-    outline = "#767676";
-    outlineVariant = "#D1D1D1";
-
-    overBackground = "#1A1A1A";
-    overSurface = "#1A1A1A";
-    overSurfaceVariant = "#5E5E5E";
-
-    # On light the accent drops to the base step, which is the one Windows
-    # actually paints buttons and selection with.
-    primary = "#0078D4";
-    primaryFixedDim = "#005FB8";
-    primaryFixed = "#99EBFF";
-    primaryContainer = "#CFEEFF";
-    overPrimary = "#FFFFFF";
-    overPrimaryContainer = "#003E92";
-    overPrimaryFixed = "#001D3D";
-    overPrimaryFixedVariant = "#003E92";
-    inversePrimary = "#60CDFF";
-
-    secondary = "#5E5E5E";
-    secondaryContainer = "#E5E5E5";
-    secondaryFixed = "#EDEDED";
-    secondaryFixedDim = "#D1D1D1";
-    overSecondary = "#FFFFFF";
-    overSecondaryContainer = "#1A1A1A";
-    overSecondaryFixed = "#1A1A1A";
-    overSecondaryFixedVariant = "#5E5E5E";
-
-    tertiary = "#2D7D9A";
-    tertiaryContainer = "#D4F0F5";
-    tertiaryFixed = "#B8F0F0";
-    tertiaryFixedDim = "#61D6D6";
-    overTertiary = "#FFFFFF";
-    overTertiaryContainer = "#06292B";
-    overTertiaryFixed = "#06292B";
-    overTertiaryFixedVariant = "#1A6063";
-
-    error = "#C42B1C";
-    errorContainer = "#FDE7E9";
-    overError = "#FFFFFF";
-    overErrorContainer = "#7A0C14";
-
-    inverseSurface = "#2B2B2B";
-    inverseOnSurface = "#F3F3F3";
-
-    # ANSI set, light mode: darkened so each hue stays legible on #F3F3F3,
-    # with the Campbell tone demoted to the light* slot.
-    red = "#C42B1C";
-    lightRed = "#E74856";
-    redContainer = "#FDE7E9";
-    overRed = "#FFFFFF";
-    overRedContainer = "#7A0C14";
-
-    green = "#107C10";
-    lightGreen = "#16C60C";
-    greenContainer = "#DFF6DD";
-    overGreen = "#FFFFFF";
-    overGreenContainer = "#0A2409";
-
-    yellow = "#9D5D00";
-    lightYellow = "#FCE100";
-    yellowContainer = "#FFF4CE";
-    overYellow = "#FFFFFF";
-    overYellowContainer = "#433519";
-
-    blue = "#0037DA";
-    lightBlue = "#3B78FF";
-    blueContainer = "#DCE6FF";
-    overBlue = "#FFFFFF";
-    overBlueContainer = "#06112E";
-
-    magenta = "#881798";
-    lightMagenta = "#B4009E";
-    magentaContainer = "#F7DDF4";
-    overMagenta = "#FFFFFF";
-    overMagentaContainer = "#3F0A40";
-
-    cyan = "#2D7D9A";
-    lightCyan = "#61D6D6";
-    cyanContainer = "#D4F0F5";
-    overCyan = "#FFFFFF";
-    overCyanContainer = "#06292B";
-
-    white = "#1A1A1A";
-    whiteContainer = "#D1D1D1";
-    overWhite = "#FFFFFF";
-    overWhiteContainer = "#1A1A1A";
-  };
 
   # The eight-line sidecar the preset picker renders its swatch from:
   # background followed by the seven hues, in the order the UI expects.
@@ -278,6 +31,111 @@ let
       p.cyan
       p.white
     ] + "\n";
+
+  # --- The same palette, rendered for Qt --------------------------------
+  #
+  # The shell writes ~/.config/qt6ct/colors/ambxst.colors on every mode
+  # switch, but that file is in KDE's kcolorscheme format ([Colors:Window],
+  # [Colors:Selection], …) and qt6ct cannot read it: qt6ct wants three lines
+  # of 21 ARGB values in QPalette::ColorRole order. Pointed at the shell's
+  # file it parses nothing and silently falls back, which looks like it worked
+  # as long as the fallback happens to be dark. So the palette is rendered
+  # again here, in the format that is actually read.
+  #
+  # Consumed by hosts/laptop/ambxst/qt.nix, which writes the qt6ct.conf that
+  # selects it, and by the polkit agent's unit in modules/desktop/niri.nix.
+
+  argb = c: "#ff" + lib.removePrefix "#" c;
+
+  # Twenty roles in QPalette order; PlaceholderText is the twenty-first and
+  # carries its own alpha, so it is appended rather than listed here.
+  qtLine = roles: placeholder:
+    builtins.concatStringsSep ", "
+      (map argb roles ++ [ ("#80" + lib.removePrefix "#" placeholder) ]);
+
+  qtActive = p: [
+    p.overBackground          # WindowText
+    p.surfaceContainerHigh    # Button
+    p.surfaceBright           # Light
+    p.surfaceContainerHighest # Midlight
+    p.surfaceDim              # Dark
+    p.surfaceContainer        # Mid
+    p.overSurface             # Text
+    p.overBackground          # BrightText
+    p.overSurface             # ButtonText
+    p.surfaceContainerLowest  # Base
+    p.background              # Window
+    p.shadow                  # Shadow
+    p.primary                 # Highlight
+    p.overPrimary             # HighlightedText
+    p.tertiary                # Link
+    p.tertiary                # LinkVisited
+    p.surfaceContainerLow     # AlternateBase
+    p.overBackground          # NoRole
+    p.surface                 # ToolTipBase
+    p.overSurface             # ToolTipText
+  ];
+
+  # Greyed-out controls: every foreground drops to the outline tone and the
+  # selection loses its accent, which is what Fluent does with a disabled row.
+  qtDisabled = p: [
+    p.outline
+    p.surfaceContainerHigh
+    p.surfaceBright
+    p.surfaceContainerHighest
+    p.surfaceDim
+    p.surfaceContainer
+    p.outline
+    p.overBackground
+    p.outline
+    p.surfaceContainerLowest
+    p.background
+    p.shadow
+    p.surfaceContainerHigh
+    p.outline
+    p.tertiary
+    p.tertiary
+    p.surfaceContainerLow
+    p.overBackground
+    p.surface
+    p.outline
+  ];
+
+  qtScheme = name: p: pkgs.writeText "ambxst-qt6ct-${name}.conf" ''
+    [ColorScheme]
+    active_colors=${qtLine (qtActive p) p.outline}
+    disabled_colors=${qtLine (qtDisabled p) p.outline}
+    inactive_colors=${qtLine (qtActive p) p.outline}
+  '';
+
+  # qt6ct re-reads its configuration per application start, not on a signal,
+  # so the mode switch swaps the file this path points at rather than
+  # rewriting qt6ct.conf. Applications already running keep the old palette
+  # until they are restarted.
+  qtActivePath = "${config.xdg.configHome}/qt6ct/colors/ambxst-active.conf";
+
+  # Both halves of the mode that Ambxst itself does not cover: the Qt palette
+  # above, and GTK's dark/light preference.
+  #
+  # The second one matters more than it looks. Applications do not read dconf
+  # for this, they ask the settings portal, and niri's portal configuration
+  # prefers the GNOME backend (default=gnome;gtk;) — which answers out of this
+  # very key. Nothing was writing it outside the GNOME session, so it kept
+  # whatever night-theme-switcher last left there: Ghostty's
+  # "dark:Adwaita Dark,light:Adwaita" would have stayed on one variant through
+  # every transition. darkman ships a portal backend of its own that would
+  # have answered correctly, but the preference list above never reaches it.
+  applyPalette = name: p: pkgs.writeShellApplication {
+    name = "ambxst-apply-palette-${name}";
+    runtimeInputs = [ pkgs.coreutils pkgs.dconf ];
+    text = ''
+      install -Dm644 ${qtScheme name p} ${qtActivePath}
+      dconf write /org/gnome/desktop/interface/color-scheme "'prefer-${name}'"
+    '';
+  };
+
+  applyDark = applyPalette "dark" dark;
+  applyLight = applyPalette "light" light;
 in
 {
   xdg.configFile = {
@@ -286,4 +144,19 @@ in
     "ambxst/colors/Windows11/dark".text = swatch dark;
     "ambxst/colors/Windows11/light".text = swatch light;
   };
+
+  # Keyed per concern, the way theme.nix and wallpapers.nix already contribute
+  # to these two lists.
+  services.darkman.darkModeScripts.ambxst-qt-colors = lib.getExe applyDark;
+  services.darkman.lightModeScripts.ambxst-qt-colors = lib.getExe applyLight;
+
+  # And seed both on activation, so the file and the key match the mode before
+  # the first transition — same reasoning as the theme.json render in theme.nix.
+  home.activation.ambxstQtColors = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    if [ "$(${lib.getExe' pkgs.darkman "darkman"} get 2>/dev/null || echo dark)" = light ]; then
+      run ${lib.getExe applyLight}
+    else
+      run ${lib.getExe applyDark}
+    fi
+  '';
 }

@@ -73,6 +73,39 @@ let
       mv -f "$tmp" "$target"
     '';
   };
+
+  # Turns the shell's own light/dark switch into a darkman transition.
+  #
+  # Ambxst's switch (Dashboard → Wallpapers) sets theme.lightMode and nothing
+  # else: Wallpaper.qml reacts to it by re-applying the colour preset, or by
+  # re-running matugen, and never touches the wallpaper image. The light and
+  # dark images are this configuration's idea, and so are the qt6ct palette and
+  # the niri cursor — all three hang off darkman. So a flip of that switch used
+  # to repaint the shell and leave everything around it on the old mode.
+  #
+  # Rather than teach each of those to watch theme.json, the mode stays
+  # single-sourced in darkman and the switch is wired back into it: `darkman
+  # set` then runs the same scripts a sunrise would. It converges rather than
+  # looping, because that run renders theme.json back through applyMode, and
+  # this script exits without doing anything once the two already agree.
+  syncMode = pkgs.writeShellApplication {
+    name = "ambxst-sync-mode";
+    runtimeInputs = [ pkgs.jq pkgs.darkman ];
+    text = ''
+      want=dark
+      if [ "$(jq -r '.lightMode // false' ${lib.escapeShellArg "${configDir}/theme.json"} 2>/dev/null)" = "true" ]; then
+        want=light
+      fi
+
+      have="$(darkman get 2>/dev/null || echo dark)"
+      if [ "$want" = "$have" ]; then
+        exit 0
+      fi
+
+      echo "shell switched to $want, darkman is $have — following" >&2
+      darkman set "$want"
+    '';
+  };
 in
 {
   home.packages = [ applyMode ];
@@ -90,12 +123,22 @@ in
     enable = true;
 
     settings = {
-      # Ask geoclue, the same source night-theme-switcher uses under GNOME.
-      # The coordinates are the fallback for when geoclue has no fix — set to
-      # Paris to match time.timeZone in modules/core/locale.nix; sunrise across
-      # France varies by about twenty minutes, so this is close enough to be
-      # unnoticeable.
-      usegeoclue = true;
+      # Fixed coordinates rather than geoclue, which night-theme-switcher does
+      # use under GNOME. Paris, to match time.timeZone in
+      # modules/core/locale.nix; sunrise across France varies by about twenty
+      # minutes, so the difference from a real fix is not perceptible.
+      #
+      # geoclue is not merely unnecessary here, it was actively breaking the
+      # session. It hands a location only to a client an authorisation agent
+      # has approved, GNOME Shell supplies that agent and niri supplies
+      # nothing, so the request died as "GetClient failed: Remote peer
+      # disconnected" — and darkman treats a failed location service as fatal.
+      # systemd restarted it a minute later, every restart recomputed the mode
+      # from the schedule and re-ran the transition scripts, and the count on
+      # the day this was found was 141 crashes. The visible symptom was the
+      # whole reason this was looked at: picking light mode held for a few
+      # seconds and then reverted on its own.
+      usegeoclue = false;
       lat = 48.86;
       lng = 2.35;
     };
@@ -107,5 +150,43 @@ in
     darkModeScripts.ambxst-theme = ''
       ${lib.getExe applyMode} dark
     '';
+  };
+
+  # Watch theme.json for the shell writing lightMode into it.
+  #
+  # Scoped to the niri session because that is the only place Ambxst runs — the
+  # GNOME session has night-theme-switcher for the same job and no shell to
+  # take a switch from. Wanted by niri.service as well as triggered by the path
+  # unit, so a flip made in a previous session is honoured at the next login
+  # instead of leaving a light shell over a dark wallpaper.
+  systemd.user.paths.ambxst-sync-mode = {
+    Unit = {
+      Description = "Watch the Ambxst theme for a light/dark switch";
+      PartOf = [ "niri.service" ];
+    };
+
+    Install.WantedBy = [ "niri.service" ];
+
+    Path.PathChanged = "${configDir}/theme.json";
+  };
+
+  systemd.user.services.ambxst-sync-mode = {
+    Unit = {
+      Description = "Follow the Ambxst light/dark switch with darkman";
+      PartOf = [ "niri.service" ];
+
+      # `darkman set` talks to the daemon over D-Bus and fails without it
+      Wants = [ "darkman.service" ];
+      After = [ "niri.service" "darkman.service" ];
+    };
+
+    Install.WantedBy = [ "niri.service" ];
+
+    Service = {
+      # No RemainAfterExit, or the path unit would only ever fire once —
+      # the same reason niri-cursor.service in hosts/laptop/niri.nix omits it
+      Type = "oneshot";
+      ExecStart = lib.getExe syncMode;
+    };
   };
 }
