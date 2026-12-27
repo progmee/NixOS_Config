@@ -16,6 +16,16 @@ let
     "explorer.confirmDelete" = false;
     "explorer.confirmDragAndDrop" = false;
     "workbench.iconTheme" = "material-icon-theme";
+
+    # VSCodium draws its own titlebar on Linux by default, and that titlebar
+    # carries minimize, maximize and close buttons it paints itself. They are
+    # the only window buttons left under niri — the session there asks for
+    # server-side decorations and blanks the GNOME button-layout key that every
+    # other toolkit reads, but neither reaches a bar the editor renders in its
+    # own window. Handing the frame back to the system is what makes the editor
+    # obey the same rule as everything else: no buttons under niri, the usual
+    # ones under GNOME.
+    "window.titleBarStyle" = "native";
   };
 in
 {
