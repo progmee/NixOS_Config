@@ -1,0 +1,23 @@
+--- a/modules/components/Tinted.qml
++++ b/modules/components/Tinted.qml
+@@ -89,7 +89,19 @@
+                 visible: root.fullTint
+                 anchors.fill: parent
+                 source: internalSource
+-                brightness: 1.0
++
++                // brightness: 1.0 was here, and it did not flatten the glyph
++                // the way it reads — MultiEffect adds brightness to the
++                // premultiplied colour rather than clamping to it, so a white
++                // icon came in at full luminance and left at double. What
++                // colorization then produced was 2× the accent, clipped per
++                // channel: the launcher mark measured #00F0FF on a bar whose
++                // accent is #0078D4, which is why it came out a washed cyan
++                // next to glyphs that were the right blue.
++                //
++                // The only icon drawn through this path is that mark, and it
++                // is white, so luminance is already 1 and colorization on its
++                // own lands exactly on the accent.
+                 colorization: 1.0
+                 colorizationColor: Styling.srItem("overprimary")
+             }

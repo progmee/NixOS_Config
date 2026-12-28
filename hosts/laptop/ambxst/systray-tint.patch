@@ -1,0 +1,62 @@
+--- a/modules/bar/systray/SysTrayItem.qml
++++ b/modules/bar/systray/SysTrayItem.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
++import QtQuick.Effects
+ import QtQuick.Layouts
+ import QtQuick.Controls
+ import Quickshell
+@@ -264,9 +265,50 @@
+         }
+     }
+ 
+-    Tinted {
++    // The tray icon, repainted in the colour of the surface it sits on.
++    //
++    // An applet hands the tray a single icon and no say in how it is drawn,
++    // and both of the ones this session runs — nm-applet and blueman — ship a
++    // white glyph, because every panel they were written for is dark. On the
++    // light bar that is white on white: the icons were not dim, they were
++    // gone. Nothing in the tray protocol carries a second variant to pick
++    // instead, so the icon's own colour has to stop mattering. What is kept
++    // is its alpha channel, which is the shape; the colour comes from
++    // srBg.itemColor, the same role every other glyph on this bar uses and
++    // the one that already flips with the mode.
++    //
++    // Replaces the Tinted overlay that was here, which did the same work
++    // behind theme.tintIcons and in the accent rather than the foreground.
++    // The accent is the wrong role for this: a tray icon reports state, and
++    // the dim half-alpha glyph an applet sends for "off" has to stay legible
++    // once it is tinted — 30% of the foreground is a grey, 30% of the accent
++    // is barely there.
++    //
++    // The trade is that a *colourful* tray icon now comes out flat in one
++    // tone as well. Windows' own tray is monochrome, so this reads as
++    // intended rather than as a loss — but an applet whose icon carries
++    // meaning in its colour would lose it.
++    ShaderEffectSource {
++        id: trayIconTexture
+         sourceItem: trayIcon
+         anchors.fill: trayIcon
++
++        // Draws the icon into the texture and keeps it out of the scene, so
++        // the untinted original never shows through underneath
++        hideSource: true
++        visible: false
++    }
++
++    MultiEffect {
++        anchors.fill: trayIcon
++        source: trayIconTexture
++
++        // Colorization alone, without the brightness: 1.0 that the Tinted
++        // component pairs it with — see the patch against that file. On a
++        // white glyph, which is what the applets send, luminance is already
++        // 1 and the result is exactly the colour below.
++        colorization: 1.0
++        colorizationColor: Styling.srItem("bg") || Colors.foreground
+     }
+ 
+     StyledToolTip {

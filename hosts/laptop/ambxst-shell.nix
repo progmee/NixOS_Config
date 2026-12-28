@@ -82,6 +82,29 @@ in
       # has no way to know.
       patch -p1 -d $out/shell < ${./ambxst/tools-cheatsheet.patch}
 
+      # Tray icons drawn in the bar's foreground colour instead of their own.
+      #
+      # The applets in this session hand over a white glyph and no light
+      # variant, so the light bar had an empty pill where the network and
+      # bluetooth icons should be. The patch itself carries the reasoning.
+      patch -p1 -d $out/shell < ${./ambxst/systray-tint.patch}
+
+      # The launcher mark, in the accent rather than twice the accent.
+      #
+      # One line out of the component that tints it: the brightness it paired
+      # with colorization doubled the colour instead of normalising the glyph,
+      # so the NixOS snowflake came out a washed cyan on both bars. Measured
+      # and written up in the patch.
+      patch -p1 -d $out/shell < ${./ambxst/launcher-tint.patch}
+
+      # The weather symbol, in a monochrome emoji font.
+      #
+      # It is an emoji, so it was resolving to Noto Color Emoji, which paints
+      # its own colours and ignores the colour the bar asks for. The pair to
+      # this is noto-fonts-monochrome-emoji in modules/core/fonts.nix — the
+      # patch names the family, that file is what installs it.
+      patch -p1 -d $out/shell < ${./ambxst/weather-glyph.patch}
+
       # The shell's own mark, swapped for the NixOS snowflake.
       #
       # Done by overwriting the assets rather than by patching the four QML

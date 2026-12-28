@@ -1,0 +1,48 @@
+--- a/modules/bar/clock/Weather.qml
++++ b/modules/bar/clock/Weather.qml
+@@ -40,10 +40,28 @@
+ 
+         Text {
+             id: symbolDisplay
+-            text: weatherContainer.weatherSymbol
++
++            // U+FE0F stripped. Most of the symbols getWeatherCodeEmoji returns
++            // carry it, and it is the character that asks for *emoji*
++            // presentation — which Qt honours by reaching past the requested
++            // family for a colour font, whatever the family said. Dropping it
++            // leaves the same codepoint asking for text presentation, and the
++            // font named below is then the one that answers.
++            text: weatherContainer.weatherSymbol.replace(/\uFE0F/g, "")
++
++            // Named outright rather than left to the UI font, which has no
++            // emoji in it: the fallback that answered was Noto Color Emoji,
++            // and a colour font paints its own palette and ignores the colour
++            // asked for below. The result was a pale grey cloud that got by on
++            // the dark bar and all but vanished on the light one. Noto Emoji
++            // is the monochrome cut of the same design — one path, no palette
++            // — so the symbol now follows the mode like the temperature beside
++            // it. Installed by modules/core/fonts.nix, which also carries the
++            // fontconfig rule without which this name resolves straight back
++            // to the colour font.
+             color: Colors.overBackground
+             font.pixelSize: 16
+-            font.family: Config.theme.font
++            font.family: "Noto Emoji"
+             font.bold: true
+             layer.enabled: true
+             layer.effect: Shadow {}
+@@ -73,10 +91,12 @@
+ 
+         Text {
+             id: symbolDisplayV
+-            text: weatherContainer.weatherSymbol
++
++            // Both of the above, for the vertical bar
++            text: weatherContainer.weatherSymbol.replace(/\uFE0F/g, "")
+             color: Colors.overBackground
+             font.pixelSize: 16
+-            font.family: Config.theme.font
++            font.family: "Noto Emoji"
+             font.bold: true
+             horizontalAlignment: Text.AlignHCenter
+             wrapMode: Text.NoWrap
