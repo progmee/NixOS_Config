@@ -8,6 +8,7 @@
 # It re-copies whenever theme.lightMode flips, so shipping both files is what
 # makes the day/night switch in wallpapers.nix work. The files are only ever
 # read, never written, so store symlinks are safe here — unlike theme.json.
+# The *cache* copy is a different matter; see applyPalette below.
 #
 # What the 98 roles are and where their values come from is written up in
 # hosts/laptop/palette.nix, which holds them; this file is only the rendering.
@@ -17,6 +18,9 @@ let
   # there explains why they are data rather than a module.
   inherit (import ../palette.nix) dark light;
 
+  # The preset itself, as a file, because two places need the same bytes: the
+  # preset directory the shell resolves, and the cache copy written below.
+  preset = name: p: pkgs.writeText "ambxst-colors-${name}.json" (builtins.toJSON p);
 
   # The eight-line sidecar the preset picker renders its swatch from:
   # background followed by the seven hues, in the order the UI expects.
@@ -114,6 +118,24 @@ let
   # until they are restarted.
   qtActivePath = "${config.xdg.configHome}/qt6ct/colors/ambxst-active.conf";
 
+  # --- The palette the shell paints itself with --------------------------
+  #
+  # Ambxst copies the preset for the current mode to this path whenever
+  # theme.lightMode flips (Wallpaper.qml: `cp <preset>/<mode>.json <cache>`),
+  # and Colors.qml watches it. That copy is why the bar stayed dark through a
+  # light transition while the wallpaper, GTK and Qt all followed: the preset
+  # files are store symlinks, so they carry the store's read-only 0444, and
+  # `cp` gives a *newly created* destination the source's mode. The first
+  # transition therefore created colors.json at 0444, and every copy after it
+  # died on EACCES — against the shell's own cache file, with no visible error
+  # — freezing the palette on whichever mode happened to come first.
+  #
+  # So the file is written here too, from the same data, at a mode that can be
+  # overwritten. That repaints the shell on a transition directly, and it also
+  # unsticks the shell's own copy from then on, since `cp` leaves an existing
+  # destination's mode alone.
+  cacheDir = "${config.xdg.cacheHome}/ambxst";
+
   # Both halves of the mode that Ambxst itself does not cover: the Qt palette
   # above, and GTK's dark/light preference.
   #
@@ -131,6 +153,14 @@ let
     text = ''
       install -Dm644 ${qtScheme name p} ${qtActivePath}
       dconf write /org/gnome/desktop/interface/color-scheme "'prefer-${name}'"
+
+      # Through a temporary file, for the reason theme.nix renders theme.json
+      # that way: Colors.qml watches this path and reloads on change, so it
+      # must never observe a half-written palette.
+      install -d -m700 ${lib.escapeShellArg cacheDir}
+      tmp="$(mktemp "${cacheDir}/.colors.json.XXXXXX")"
+      install -m644 ${preset name p} "$tmp"
+      mv -f "$tmp" ${lib.escapeShellArg "${cacheDir}/colors.json"}
     '';
   };
 
@@ -139,8 +169,8 @@ let
 in
 {
   xdg.configFile = {
-    "ambxst/colors/Windows11/dark.json".text = builtins.toJSON dark;
-    "ambxst/colors/Windows11/light.json".text = builtins.toJSON light;
+    "ambxst/colors/Windows11/dark.json".source = preset "dark" dark;
+    "ambxst/colors/Windows11/light.json".source = preset "light" light;
     "ambxst/colors/Windows11/dark".text = swatch dark;
     "ambxst/colors/Windows11/light".text = swatch light;
   };
