@@ -15,7 +15,14 @@
 # Every other module (bar.json, dock.json, …) stays GUI-owned.
 
 let
-  configDir = "${config.xdg.configHome}/ambxst";
+  # ~/.config/ambxst/**config**, which is where Config.qml actually looks —
+  # its configDir is `… + "/ambxst/config"`. This module wrote the directory
+  # above it, so none of it was ever in force: the running shell had
+  # lightMode false, Roboto Condensed and roundness 16 straight out of the
+  # bundled preset, whatever darkman and this file agreed between themselves.
+  # Which is the other half of why the light theme never reached the bar —
+  # the palette in colors.nix was one half, and this is the mode itself.
+  configDir = "${config.xdg.configHome}/ambxst/config";
 
   # Look-and-feel. Every key here overrides config/defaults/theme.js; the
   # surface definitions (srBg, srPanel, …) are left at their defaults so the
@@ -69,7 +76,19 @@ let
       # Render through a temporary file so the shell's FileView never observes
       # a half-written config — it watches this path and reloads on change
       tmp="$(mktemp "${configDir}/.theme.json.XXXXXX")"
-      jq --argjson light "$light" '. + {lightMode: $light}' ${template} > "$tmp"
+
+      if [ -s "$target" ] && jq -e . "$target" >/dev/null 2>&1; then
+        # Patched in place rather than replaced, the way idle.nix patches
+        # system.json. The file the shell keeps here is twelve kilobytes of
+        # surface definitions — srBg, srPanel and the rest — and this module
+        # deliberately owns none of them; overwriting would drop them and
+        # leave the validator to refill them on every single transition.
+        jq --argjson light "$light" --slurpfile t ${template} \
+          '. + $t[0] + {lightMode: $light}' "$target" > "$tmp"
+      else
+        jq --argjson light "$light" '. + {lightMode: $light}' ${template} > "$tmp"
+      fi
+
       mv -f "$tmp" "$target"
     '';
   };

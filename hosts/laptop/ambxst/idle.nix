@@ -30,13 +30,29 @@
 # changed through the shell's Settings GUI are overwritten on the next rebuild.
 
 let
-  configDir = "${config.xdg.configHome}/ambxst";
+  # ~/.config/ambxst/**config**, not ~/.config/ambxst. Everything Config.qml
+  # reads lives one level down — `property string configDir: … + "/ambxst/config"`
+  # — and this file used to write the directory above it, where nothing reads.
+  # So none of the timings below were ever in force: the session ran on the
+  # preset in assets/presets/Ambxst Default/system.json, which dims at 150s.
+  # That is the "the screen fades every couple of minutes" this file was
+  # written to answer, still happening after it was written.
+  #
+  # The old path is not cleaned up here. ~/.config/ambxst/system.json is a
+  # stray file now, harmless, and deleting other people's files from an
+  # activation script is worse than leaving one behind.
+  configDir = "${config.xdg.configHome}/ambxst/config";
   systemJson = "${configDir}/system.json";
 
   # Upstream's dim → lock → off ordering, moved out to where it stops getting
-  # in the way. The dim is deliberately a minute ahead of the rest: it is the
-  # warning that the screen is about to go, and brightness comes back on the
-  # first input. Suspend is left at upstream's half hour.
+  # in the way. The screen is the number that was asked for: it goes dark at
+  # fifteen minutes, not at five and a half. The dim is deliberately a minute
+  # ahead of it — it is the warning that the screen is about to go, and
+  # brightness comes back on the first input. The lock stays just inside the
+  # blank rather than after it, so the session is never locked with the panel
+  # still lit, and `ambxst screen off` is never the thing that races a lock
+  # surface onto a display it just powered down. Suspend is left at upstream's
+  # half hour.
   listeners = [
     {
       timeout = 840; # 14 min
@@ -44,11 +60,11 @@ let
       onResume = "ambxst brightness -r";
     }
     {
-      timeout = 900; # 15 min
+      timeout = 895; # 14:55
       onTimeout = "loginctl lock-session";
     }
     {
-      timeout = 930; # 15.5 min
+      timeout = 900; # 15 min
       onTimeout = "ambxst screen off";
       onResume = "ambxst screen on";
     }
